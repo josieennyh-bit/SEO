@@ -1,0 +1,333 @@
+# -*- coding: utf-8 -*-
+import re
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import mm
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
+                                 PageBreak, HRFlowable, ListFlowable, ListItem)
+from reportlab.lib.enums import TA_LEFT, TA_JUSTIFY, TA_CENTER
+
+CORAL = colors.HexColor("#E8734A")
+VIOLET = colors.HexColor("#6C4F9C")
+NAVY = colors.HexColor("#22223B")
+GREY = colors.HexColor("#5A5A6B")
+LIGHTBG = colors.HexColor("#F4F1F8")
+
+styles = getSampleStyleSheet()
+
+styles.add(ParagraphStyle(name="DocTitle", fontSize=22, leading=26, textColor=NAVY,
+                           fontName="Helvetica-Bold", spaceAfter=4))
+styles.add(ParagraphStyle(name="DocSubtitle", fontSize=12, leading=16, textColor=VIOLET,
+                           fontName="Helvetica-Bold", spaceAfter=14))
+styles.add(ParagraphStyle(name="IntroBody", fontSize=10.5, leading=15.5, textColor=NAVY,
+                           fontName="Helvetica", alignment=TA_JUSTIFY, spaceAfter=8))
+styles.add(ParagraphStyle(name="StrategyTitle", fontSize=11.5, leading=14, textColor=colors.white,
+                           fontName="Helvetica-Bold"))
+styles.add(ParagraphStyle(name="StrategyItem", fontSize=9.7, leading=14, textColor=NAVY,
+                           fontName="Helvetica"))
+styles.add(ParagraphStyle(name="ArticleTitle", fontSize=16, leading=20, textColor=colors.white,
+                           fontName="Helvetica-Bold"))
+styles.add(ParagraphStyle(name="ArticleKicker", fontSize=9, leading=11, textColor=colors.white,
+                           fontName="Helvetica-Bold"))
+styles.add(ParagraphStyle(name="H2", fontSize=13, leading=16, textColor=VIOLET,
+                           fontName="Helvetica-Bold", spaceBefore=14, spaceAfter=6))
+styles.add(ParagraphStyle(name="H3", fontSize=10.8, leading=13, textColor=CORAL,
+                           fontName="Helvetica-Bold", spaceBefore=8, spaceAfter=3))
+styles.add(ParagraphStyle(name="Price", fontSize=9.5, leading=12, textColor=GREY,
+                           fontName="Helvetica-Oblique", spaceAfter=4))
+styles.add(ParagraphStyle(name="Body", fontSize=9.7, leading=14, textColor=NAVY,
+                           fontName="Helvetica", alignment=TA_JUSTIFY, spaceAfter=6))
+styles.add(ParagraphStyle(name="SubCriteria", fontSize=10, leading=13, textColor=VIOLET,
+                           fontName="Helvetica-Bold", spaceBefore=6, spaceAfter=2))
+styles.add(ParagraphStyle(name="Footer", fontSize=8, leading=10, textColor=GREY,
+                           fontName="Helvetica-Oblique", alignment=TA_CENTER))
+
+
+def clean_line(s):
+    s = s.replace("\uf0d8", "").replace("\uf0fc", "").replace("\u2022", "").replace("•", "")
+    s = s.replace("\xa0", " ")
+    s = s.strip(" \u2019'\"")
+    return s.strip()
+
+
+def read_blocks(path):
+    text = open(path, encoding="utf-8").read()
+    blocks = [b.strip() for b in re.split(r"\n\s*\n", text) if b.strip()]
+    return blocks
+
+
+def is_url_block(b):
+    lines = b.split("\n")
+    return all(l.strip().startswith("http") or re.match(r"^\d", l.strip()) is False and "http" in l for l in lines) and "http" in b
+
+
+def join_block(b):
+    return re.sub(r"\s+", " ", b.replace("\n", " ")).strip()
+
+
+HEADER2 = {"INTRODUCTION", "Produits", "Astuces", "ASTUCES"}
+
+
+def build_intro():
+    story = []
+    story.append(Paragraph("Réalisations de contenu SEO", styles["DocTitle"]))
+    story.append(Paragraph("Josie Ennyh HARINAIVO — Consultant en Gestion Digitale &amp; Administrative", styles["DocSubtitle"]))
+    story.append(HRFlowable(width="100%", thickness=1, color=CORAL, spaceAfter=14))
+
+    intro_text = (
+        "Ce document présente deux guides d'achat rédigés dans une logique éditoriale pensée pour le "
+        "référencement naturel. L'objectif de ces contenus n'est pas seulement d'informer, mais de capter "
+        "une intention de recherche précise et de guider le lecteur jusqu'à une décision d'achat, en combinant "
+        "contenu informationnel et contenu commercial dans une même page."
+    )
+    story.append(Paragraph(intro_text, styles["IntroBody"]))
+
+    strategy_points = [
+        "<b>Titre orienté mot-clé longue traîne</b> : chaque titre reprend une formulation proche d'une "
+        "recherche réelle (\u00ab meilleurs [produit] en [année] \u00bb), plus précise et moins concurrentielle "
+        "qu'un mot-clé générique.",
+        "<b>Structure en silo répétable</b> : introduction, sélection de produits, tableau comparatif, "
+        "guide de critères de choix, présentation des marques, astuces d'usage, sources externes. Cette "
+        "trame identique sur les deux articles montre une méthode de production reproductible, pas un "
+        "coup isolé.",
+        "<b>Intention de recherche double</b> : la page répond à la fois à une intention commerciale "
+        "(comparer des produits, voir les prix) et informationnelle (comment choisir, quels critères "
+        "retenir), ce qui augmente la couverture de requêtes possibles sur un seul contenu.",
+        "<b>Maillage et crédibilité</b> : chaque article se termine par des sources externes de référence "
+        "(Que Choisir, Les Numériques...), une pratique qui renforce la fiabilité perçue du contenu.",
+        "<b>Rédaction orientée conversion</b> : prix affichés, liens produits intégrés au fil du texte, "
+        "formulations qui adressent directement le besoin du lecteur (\u00ab si vous êtes à la recherche "
+        "de... \u00bb) plutôt qu'une simple description technique.",
+    ]
+
+    tbl_data = [[Paragraph("Méthode appliquée sur ces deux contenus", styles["StrategyTitle"])]]
+    tbl = Table(tbl_data, colWidths=[165 * mm])
+    tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), VIOLET),
+        ("TOPPADDING", (0, 0), (-1, -1), 8),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10),
+    ]))
+    story.append(tbl)
+
+    items = [ListItem(Paragraph(p, styles["StrategyItem"]), bulletColor=CORAL, value="square")
+             for p in strategy_points]
+    lf = ListFlowable(items, bulletType="bullet", start="square",
+                       leftIndent=14, bulletFontSize=6, spaceBefore=8, spaceAfter=4)
+    box_data = [[lf]]
+    box = Table(box_data, colWidths=[165 * mm])
+    box.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), LIGHTBG),
+        ("TOPPADDING", (0, 0), (-1, -1), 10),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#D8D0E8")),
+    ]))
+    story.append(box)
+    story.append(Spacer(1, 10))
+    note = ("Les deux articles complets sont reproduits ci-après, tels que rédigés, pour permettre une "
+            "lecture directe du style et de la structure.")
+    story.append(Paragraph(note, styles["IntroBody"]))
+    story.append(PageBreak())
+    return story
+
+
+def article_header(title, kicker):
+    tbl_data = [[Paragraph(kicker, styles["ArticleKicker"])],
+                [Paragraph(title, styles["ArticleTitle"])]]
+    tbl = Table(tbl_data, colWidths=[165 * mm])
+    tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), CORAL),
+        ("TOPPADDING", (0, 0), (0, 0), 10),
+        ("BOTTOMPADDING", (0, 1), (0, 1), 12),
+        ("TOPPADDING", (0, 1), (0, 1), 2),
+        ("LEFTPADDING", (0, 0), (-1, -1), 12),
+    ]))
+    return tbl
+
+
+def parse_article(blocks, title):
+    story = []
+    i = 1  # skip title block (index 0)
+    n = len(blocks)
+    while i < n:
+        b = blocks[i]
+        one = join_block(b)
+        first_line = b.split("\n")[0].strip()
+
+        if first_line in ("INTRODUCTION",):
+            story.append(Paragraph("Introduction", styles["H2"]))
+            i += 1
+            continue
+        if first_line in ("Produits",):
+            story.append(Paragraph("Sélection de produits", styles["H2"]))
+            i += 1
+            continue
+        if first_line.startswith("Tableau comparatif"):
+            # skip the header block, then skip any raw ASCII-table blocks that follow
+            i += 1
+            while i < n and ("+---" in blocks[i] or "====" in blocks[i]):
+                i += 1
+            continue
+        if "+---" in b or re.match(r"^\|", first_line):
+            i += 1
+            continue
+        if first_line.startswith("Comment choisir"):
+            story.append(Paragraph(clean_line(first_line), styles["H2"]))
+            i += 1
+            continue
+        if first_line.startswith("Quelle marque choisir"):
+            story.append(Paragraph(clean_line(first_line), styles["H2"]))
+            i += 1
+            continue
+        if first_line in ("Astuces", "ASTUCES"):
+            story.append(Paragraph("Astuces", styles["H2"]))
+            i += 1
+            continue
+        if first_line.startswith("-   "):
+            name = first_line.replace("-   ", "").strip()
+            story.append(Paragraph(name, styles["H3"]))
+            i += 1
+            continue
+        if one.startswith("http") or (one.count("http") >= 1 and len(one.split()) <= 6):
+            # url-only or url+price block
+            price_match = re.search(r"([\d,.]+\s*euros)", one)
+            if price_match:
+                story.append(Paragraph(price_match.group(1), styles["Price"]))
+            i += 1
+            continue
+        if re.match(r"^(\uf0d8|\uf0fc|•)", first_line) or (len(first_line.split()) <= 6 and first_line.endswith(tuple("aeiouyAEIOUY")) is False and first_line[0:1].isupper() and i + 1 < n and len(blocks[i+1].split()) > 15):
+            pass  # fallthrough handled below more precisely
+        # sub-criteria / brand names (short bolded lines using wingdings or bullet dot)
+        if re.match(r"^[\uf0d8\uf0fc•]", first_line):
+            story.append(Paragraph(clean_line(first_line), styles["SubCriteria"]))
+            i += 1
+            continue
+        # default: body paragraph
+        story.append(Paragraph(one, styles["Body"]))
+        i += 1
+    return story
+
+
+def comparatif_table_aspirateurs():
+    data = [
+        ["Modèle", "Puissance", "Autonomie", "Bac", "Usage", "Poids"],
+        ["UP600 H.Koenig", "120 W", "35 min", "0,8 L", "Sol dur, tapis", "2,8 Kg"],
+        ["Koticidsin", "800 W", "Filaire", "0,8 L", "Sol dur", "2,5 Kg"],
+        ["Fabuletta", "250 W", "45 min", "1 L", "Tapis, poils d'animaux", "1,81 Kg"],
+        ["AKITAS V8", "150 W", "Moyenne", "-", "Tapis, sol, poussière", "2,5 Kg"],
+        ["Polti Vaporetto SV440", "1500 W", "Filaire (vapeur)", "300 ml", "Sol, tapis, rideaux", "-"],
+    ]
+    t = Table(data, colWidths=[38*mm, 22*mm, 25*mm, 18*mm, 40*mm, 20*mm])
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7.8),
+        ("FONTNAME", (0, 1), (0, -1), "Helvetica-Bold"),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHTBG]),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D0D0D0")),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ]))
+    return t
+
+
+def comparatif_table_meubles():
+    data = [
+        ["Meuble", "Dimensions", "Couleur", "Poids", "Matériaux", "Style"],
+        ["Table console Hobro", "100x30x72 cm", "Marron rustique", "7,4 Kg", "Bois d'ingénierie, fer", "Rustique"],
+        ["Tapis de bain VSUSN", "55x55 cm", "Gris", "0,680 Kg", "PVC", "Moderne"],
+        ["Canapé Bobochic", "235x155x90 cm", "Selon coloris", "-", "Pin, polyester", "Scandinave"],
+        ["Table Dover IDMarket", "-", "Noir/bois", "29,9 Kg", "Acier, bois (PB)", "Industriel"],
+        ["Tables gigognes IDMarket", "40 / 45 cm", "Vintage", "6 Kg", "Bois", "Vintage"],
+        ["Matelas TANHK", "200x180x20 cm", "Blanc, gris clair", "23 Kg", "Mousse à mémoire de forme", "Moderne"],
+    ]
+    t = Table(data, colWidths=[38*mm, 25*mm, 25*mm, 17*mm, 38*mm, 20*mm])
+    t.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7.3),
+        ("FONTNAME", (0, 1), (0, -1), "Helvetica-Bold"),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, LIGHTBG]),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D0D0D0")),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ]))
+    return t
+
+
+def build_article(blocks, title, kicker, table_flowable, table_caption):
+    story = [article_header(title, kicker), Spacer(1, 12)]
+    # process manually, inserting the table right after the "Produits" section ends
+    body = parse_article(blocks, title)
+    # find index right before first H2 that isn't "Introduction"/"Sélection de produits" to slot the table:
+    # simplest: insert table + caption right after the last product H3 block before the next H2 ("Comment choisir..." or "Quelle marque")
+    final = []
+    inserted = False
+    for idx, el in enumerate(body):
+        final.append(el)
+        if not inserted and isinstance(el, Paragraph) and el.style.name == "H2":
+            txt = el.getPlainText() if hasattr(el, "getPlainText") else ""
+            if txt.startswith("Comment choisir"):
+                final.pop()  # remove, we'll add table then header
+                final.append(Paragraph(table_caption, styles["H3"]))
+                final.append(Spacer(1, 4))
+                final.append(table_flowable)
+                final.append(Spacer(1, 10))
+                final.append(el)
+                inserted = True
+    story.extend(final)
+    return story
+
+
+def main():
+    doc = SimpleDocTemplate("/home/claude/pdf_work/Realisations_SEO_Josie_Ennyh.pdf",
+                             pagesize=A4,
+                             leftMargin=22*mm, rightMargin=22*mm,
+                             topMargin=18*mm, bottomMargin=18*mm,
+                             title="Réalisations SEO — Josie Ennyh HARINAIVO")
+
+    story = []
+    story.extend(build_intro())
+
+    asp_blocks = read_blocks("/home/claude/pdf_work/asp_plain.txt")
+    story.extend(build_article(
+        asp_blocks,
+        "Les meilleurs aspirateurs balais en 2023",
+        "GUIDE D'ACHAT — CONTENU SEO ÉDITORIAL & COMMERCIAL",
+        comparatif_table_aspirateurs(),
+        "Tableau comparatif"
+    ))
+
+    story.append(PageBreak())
+
+    meub_blocks = read_blocks("/home/claude/pdf_work/meub_plain.txt")
+    story.extend(build_article(
+        meub_blocks,
+        "Les meilleurs meubles et décoration pour la maison",
+        "GUIDE D'ACHAT — CONTENU SEO ÉDITORIAL & COMMERCIAL",
+        comparatif_table_meubles(),
+        "Tableau comparatif"
+    ))
+
+    def footer(canvas, doc_):
+        canvas.saveState()
+        canvas.setFont("Helvetica-Oblique", 8)
+        canvas.setFillColor(GREY)
+        canvas.drawCentredString(A4[0] / 2, 10*mm,
+                                  "Josie Ennyh HARINAIVO · Consultant en Gestion Digitale & Administrative · josieennyh@gmail.com")
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+
+
+if __name__ == "__main__":
+    main()
